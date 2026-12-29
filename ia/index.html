@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SOOP 27 IA</title>
+<meta name="claude:search" content="A shared live status board for tracking classes (OGLs) and stations (OPMCs) during SOOP 27. Users add rows, set a status code, location and next move, and see which rows have gone quiet.">
+<style>
+:root{--bg:#f2f2f7;--ink:#111;--mute:#6c6c74;--glass:rgba(255,255,255,.55);--rim:rgba(255,255,255,.85);color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#000;--ink:#f5f5f7;--mute:#98989f;--glass:rgba(60,60,67,.5);--rim:rgba(255,255,255,.16);color-scheme:dark}}
+:root[data-theme=dark]{--bg:#000;--ink:#f5f5f7;--mute:#98989f;--glass:rgba(60,60,67,.5);--rim:rgba(255,255,255,.16);color-scheme:dark}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
+main{max-width:1000px;margin:auto;padding:16px}h1{font-size:30px;margin:4px 0 6px;letter-spacing:-.02em}.mute{color:var(--mute);font-size:13px}
+input,select,button{font:inherit;min-width:0;border:1px solid var(--rim);border-radius:99px;padding:9px 14px;color:var(--ink);background:var(--glass);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);box-shadow:inset 0 1px 1px var(--rim),0 4px 14px rgba(0,0,0,.08)}
+button{cursor:pointer;font-weight:600;transition:transform .15s}button:active{transform:scale(.95)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.bar input{flex:1}
+#tabs{position:sticky;top:env(safe-area-inset-top,0px);z-index:2;flex-wrap:nowrap;overflow-x:auto;padding:6px;border-radius:99px;background:var(--glass);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);border:1px solid var(--rim);scrollbar-width:none}
+#tabs button{flex:none;border-color:transparent;background:none;box-shadow:none}
+.bar button.on,#tabs button.on{background:#007aff;color:#fff}
+#list{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(270px,1fr))}
+.c{--t:#3b82f6;display:grid;gap:8px;align-content:start;padding:16px;border-radius:28px;color:#fff;background:linear-gradient(165deg,rgba(255,255,255,.28),transparent 55%),var(--t);box-shadow:inset 0 1px 1px rgba(255,255,255,.6),0 10px 24px -10px var(--t)}
+.c header{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-weight:700;font-size:20px}.c .mute{color:#fff;font-weight:500;font-size:13px}
+.c.bad{--t:#d70015!important}.c.warn{outline:3px solid #ffcc00}
+.flag{justify-self:start;background:#fff;color:#111;border-radius:99px;padding:3px 10px;font-size:13px;font-weight:700}
+.c input,.c select,.c button{width:100%;color:#fff;background:rgba(0,0,0,.18);border-color:rgba(255,255,255,.35);box-shadow:inset 0 1px 1px rgba(255,255,255,.35)}
+.c input::placeholder{color:rgba(255,255,255,.85)}.c option{color:#000}
+.row{display:flex;gap:6px}.row>*{flex:1}.c .row button{padding:8px 4px;font-size:14px}
+table{width:100%;border-collapse:separate;border-spacing:0;margin-top:14px;background:var(--glass);border:1px solid var(--rim);border-radius:22px;overflow:hidden;font-size:14px}
+td,th{padding:10px;text-align:left;vertical-align:top;border-bottom:1px solid var(--rim)}th{color:var(--mute);font-weight:600}tr.now{background:#007aff;color:#fff;font-weight:700}
+.big{display:grid;grid-template-columns:1fr 1fr;gap:6px}.c .big button{padding:13px;font-size:16px}.c .big button.on,.c .big button.on:active{background:#fff;color:#111}
+.count{display:flex;align-items:center;gap:8px;text-align:center}.count b{flex:1;font-size:26px}.c .count button{width:64px;font-size:22px}
+@keyframes rise{from{opacity:0;transform:translateY(18px) scale(.94)}}@keyframes pop{40%{transform:scale(1.25)}}@keyframes pulse{50%{box-shadow:0 0 0 7px rgba(215,0,21,.35)}}
+.c{animation:rise .45s cubic-bezier(.2,1.4,.4,1) backwards;transition:background-color .3s}.c.bad{animation:pulse 1.4s infinite}.flag{animation:rise .3s}.pop{display:block;animation:pop .3s}#sched:not([hidden]){animation:rise .4s}
+button{transition:transform .25s cubic-bezier(.2,2,.4,1),background-color .2s,color .2s}button:active{transform:scale(.9)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#home{display:grid;gap:12px}#home a,#back{color:var(--ink);text-decoration:none}#home a{padding:24px;border-radius:28px;background:var(--glass);border:1px solid var(--rim);box-shadow:0 8px 24px rgba(0,0,0,.1);font-size:20px;font-weight:700}#back{font-weight:600;font-size:14px}
+</style></head><body><main>
+<a id="back" hidden></a><h1>SOOP 27</h1>
+<nav id="home" hidden></nav>
+<div id="login" class="bar" hidden><input id="code" placeholder="Passcode" autocapitalize="off" autocomplete="off"><button id="go">Enter</button></div>
+<div class="mute">Quiet 30 min, ping. 35, call the backup. Still nothing, someone goes down.</div>
+<div class="bar" id="tabs"></div>
+<div id="msg" class="mute">Connecting…</div>
+<div id="list"></div>
+<section id="sched" hidden><div class="bar" id="days"></div><table><thead><tr><th>Time</th><th>Activity</th><th>Venue</th></tr></thead><tbody></tbody></table></section>
+</main>
+<script>
+const ROLE='ia';
+const S={"1RT": {"1": [["7.45 am - 8.15 am", "Day 1 Opening Ceremony", ""], ["8.15 am - 9.00 am", "Day 1 Opening Ceremony", ""], ["9.00 am - 9.20 am", "Initiation", ""], ["9.20 am - 9.40 am", "Initiation", ""], ["9.40 am - 10.00 am", "Game 2", "1SE"], ["10.00 am - 10.20 am", "School Tour", ""], ["10.20 am - 10.40 am", "School Tour", ""], ["10.40 am - 11.00 am", "Photo-taking", ""], ["11.00 am - 11.20 am", "Recess", "Canteen"], ["11.20 am - 11.40 am", "Game 6", "LH1A"], ["11.40 am - 12.00 pm", "Game 1", "1RY"], ["12.00 pm - 12.20 pm", "Break", "Hall"], ["12.20 pm - 1.15 pm", "Class Time", "1RT"], ["1.15 pm - 1.30 pm", "Debrief by OGLs", ""], ["1.30 pm - 2.15 pm", "Day 1 Closing Ceremony", ""]], "2": [["7.45 am - 8.15 am", "Day 2 Opening", ""], ["8.15 am - 8.20 am", "Settle in", "1RT"], ["8.20 am - 8.40 am", "Game 5", "1RT"], ["8.40 am - 9.00 am", "Game 3", "1PN"], ["9.00 am - 9.20 am", "Break", "Hall"], ["9.20 am - 9.40 am", "Game 7", "1IN"], ["9.40 am - 10.00 am", "Break", "Hall"], ["10.00 am - 10.20 am", "Recess", "Canteen"], ["10.20 am - 10.40 am", "Game 8", "1TY"], ["10.40 am - 11.00 am", "Game 4", "1IY"], ["11.00 am - 12.35 pm", "Class Time", "1RT"], ["12.35 pm - 12.45 pm", "Movement to hall", ""], ["12.45 pm - 2.15 pm", "Day 2 Closing Ceremony", ""]]}, "1SE": {"1": [["7.45 am - 8.15 am", "Day 1 Opening Ceremony", ""], ["8.15 am - 9.00 am", "Day 1 Opening Ceremony", ""], ["9.00 am - 9.20 am", "Initiation", ""], ["9.20 am - 9.40 am", "Initiation", ""], ["9.40 am - 10.00 am", "Game 3", "1PN"], ["10.00 am - 10.20 am", "Game 4", "1IY"], ["10.20 am - 10.40 am", "School Tour", ""], ["10.40 am - 11.00 am", "School Tour", ""], ["11.00 am - 11.20 am", "Recess", "Canteen"], ["11.20 am - 11.40 am", "Photo-taking", ""], ["11.40 am - 12.00 pm", "Break", "Hall"], ["12.00 pm - 12.20 pm", "Game 2", "1SE"], ["12.20 pm - 1.15 pm", "Class Time", "1SE"], ["1.15 pm - 1.30 pm", "Debrief by OGLs", ""], ["1.30 pm - 2.15 pm", "Day 1 Closing Ceremony", ""]], "2": [["7.45 am - 8.15 am", "Day 2 Opening", ""], ["8.15 am - 8.20 am", "Settle in", "1SE"], ["8.20 am - 8.40 am", "Game 1", "1RY"], ["8.40 am - 9.00 am", "Game 5", "1RT"], ["9.00 am - 9.20 am", "Game 7", "1IN"], ["9.20 am - 9.40 am", "Break", "Hall"], ["9.40 am - 10.00 am", "Game 8", "1TY"], ["10.00 am - 10.20 am", "Recess", "Canteen"], ["10.20 am - 10.40 am", "Break", "Hall"], ["10.40 am - 11.00 am", "Game 6", "LH1A"], ["11.00 am - 12.35 pm", "Class Time", "1SE"], ["12.35 pm - 12.45 pm", "Movement to hall", ""], ["12.45 pm - 2.15 pm", "Day 2 Closing Ceremony", ""]]}, "1PN": {"1": [["7.45 am - 8.15 am", "Day 1 Opening Ceremony", ""], ["8.15 am - 9.00 am", "Day 1 Opening Ceremony", ""], ["9.00 am - 9.20 am", "Initiation", ""], ["9.20 am - 9.40 am", "Initiation", ""], ["9.40 am - 10.00 am", "Game 4", "1IY"], ["10.00 am - 10.20 am", "Recess", "Canteen"], ["10.20 am - 10.40 am", "Photo-taking", ""], ["10.40 am - 11.00 am", "School Tour", ""], ["11.00 am - 11.20 am", "School Tour", ""], ["11.20 am - 11.40 am", "Game 3", "1PN"], ["11.40 am - 12.00 pm", "Break", "Hall"], ["12.00 pm - 12.20 pm", "Game 5", "1RT"], ["12.20 pm - 1.15 pm", "Class Time", "1PN"], ["1.15 pm - 1.30 pm", "Debrief by OGLs", ""], ["1.30 pm - 2.15 pm", "Day 1 Closing Ceremony", ""]], "2": [["7.45 am - 8.15 am", "Day 2 Opening", ""], ["8.15 am - 8.20 am", "Settle in", "1PN"], ["8.20 am - 8.40 am", "Break", "Hall"], ["8.40 am - 9.00 am", "Game 1", "1RY"], ["9.00 am - 9.20 am", "Game 8", "1TY"], ["9.20 am - 9.40 am", "Recess", "Canteen"], ["9.40 am - 10.00 am", "Game 6", "LH1A"], ["10.00 am - 10.20 am", "Game 2", "1SE"], ["10.20 am - 10.40 am", "Break", "Hall"], ["10.40 am - 11.00 am", "Game 7", "1IN"], ["11.00 am - 12.35 pm", "Class Time", "1PN"], ["12.35 pm - 12.45 pm", "Movement to hall", ""], ["12.45 pm - 2.15 pm", "Day 2 Closing Ceremony", ""]]}, "1IY": {"1": [["7.45 am - 8.15 am", "Day 1 Opening Ceremony", ""], ["8.15 am - 9.00 am", "Day 1 Opening Ceremony", ""], ["9.00 am - 9.20 am", "Initiation", ""], ["9.20 am - 9.40 am", "Initiation", ""], ["9.40 am - 10.00 am", "Game 1", "1RY"], ["10.00 am - 10.20 am", "Photo-taking", ""], ["10.20 am - 10.40 am", "Recess", "Canteen"], ["10.40 am - 11.00 am", "School Tour", ""], ["11.00 am - 11.20 am", "School Tour", ""], ["11.20 am - 11.40 am", "Game 2", "1SE"], ["11.40 am - 12.00 pm", "Game 4", "1IY"], ["12.00 pm - 12.20 pm", "Break", "Hall"], ["12.20 pm - 1.15 pm", "Class Time", "1IY"], ["1.15 pm - 1.30 pm", "Debrief by OGLs", ""], ["1.30 pm - 2.15 pm", "Day 1 Closing Ceremony", ""]], "2": [["7.45 am - 8.15 am", "Day 2 Opening", ""], ["8.15 am - 8.20 am", "Settle in", "1IY"], ["8.20 am - 8.40 am", "Game 3", "1PN"], ["8.40 am - 9.00 am", "Game 7", "1IN"], ["9.00 am - 9.20 am", "Recess", "Canteen"], ["9.20 am - 9.40 am", "Game 6", "LH1A"], ["9.40 am - 10.00 am", "Break", "Hall"], ["10.00 am - 10.20 am", "Break", "Hall"], ["10.20 am - 10.40 am", "Game 5", "1RT"], ["10.40 am - 11.00 am", "Game 8", "1TY"], ["11.00 am - 12.35 pm", "Class Time", "1IY"], ["12.35 pm - 12.45 pm", "Movement to hall", ""], ["12.45 pm - 2.15 pm", "Day 2 Closing Ceremony", ""]]}, "1RY": {"1": [["7.45 am - 8.15 am", "Day 1 Opening Ceremony", ""], ["8.15 am - 9.00 am", "Day 1 Opening Ceremony", ""], ["9.00 am - 9.20 am", "Initiation", ""], ["9.20 am - 9.40 am", "Initiation", ""], ["9.40 am - 10.00 am", "School Tour", ""], ["10.00 am - 10.20 am", "School Tour", ""], ["10.20 am - 10.40 am", "Recess", "Canteen"], ["10.40 am - 11.00 am", "Game 2", "1SE"], ["11.00 am - 11.20 am", "Photo-taking", ""], ["11.20 am - 11.40 am", "Game 5", "1RT"], ["11.40 am - 12.00 pm", "Break", "Hall"], ["12.00 pm - 12.20 pm", "Game 6", "LH1A"], ["12.20 pm - 1.15 pm", "Class Time", "1RY"], ["1.15 pm - 1.30 pm", "Debrief by OGLs", ""], ["1.30 pm - 2.15 pm", "Day 1 Closing Ceremony", ""]], "2": [["7.45 am - 8.15 am", "Day 2 Opening", ""], ["8.15 am - 8.20 am", "Settle in", "1RY"], ["8.20 am - 8.40 am", "Break", "Hall"], ["8.40 am - 9.00 am", "Break", "Hall"], ["9.00 am - 9.20 am", "Game 4", "1IY"], ["9.20 am - 9.40 am", "Game 8", "1TY"], ["9.40 am - 10.00 am", "Recess", "Canteen"], ["10.00 am - 10.20 am", "Game 7", "1IN"], ["10.20 am - 10.40 am", "Game 3", "1PN"], ["10.40 am - 11.00 am", "Game 1", "1RY"], ["11.00 am - 12.35 pm", "Class Time", "1RY"], ["12.35 pm - 12.45 pm", "Movement to hall", ""], ["12.45 pm - 2.15 pm", "Day 2 Closing Ceremony", ""]]}, "1IN": {"1": [["7.45 am - 8.15 am", "Day 1 Opening Ceremony", ""], ["8.15 am - 9.00 am", "Day 1 Opening Ceremony", ""], ["9.00 am - 9.20 am", "Initiation", ""], ["9.20 am - 9.40 am", "Initiation", ""], ["9.40 am - 10.00 am", "Photo-taking", ""], ["10.00 am - 10.20 am", "Recess", "Canteen"], ["10.20 am - 10.40 am", "Game 6", "LH1A"], ["10.40 am - 11.00 am", "Game 3", "1PN"], ["11.00 am - 11.20 am", "Break", "Hall"], ["11.20 am - 11.40 am", "Game 1", "1RY"], ["11.40 am - 12.00 pm", "School Tour", ""], ["12.00 pm - 12.20 pm", "School Tour", ""], ["12.20 pm - 1.15 pm", "Class Time", "1IN"], ["1.15 pm - 1.30 pm", "Debrief by OGLs", ""], ["1.30 pm - 2.15 pm", "Day 1 Closing Ceremony", ""]], "2": [["7.45 am - 8.15 am", "Day 2 Opening", ""], ["8.15 am - 8.20 am", "Settle in", "1IN"], ["8.20 am - 8.40 am", "Game 8", "1TY"], ["8.40 am - 9.00 am", "Game 2", "1SE"], ["9.00 am - 9.20 am", "Recess", "Canteen"], ["9.20 am - 9.40 am", "Game 5", "1RT"], ["9.40 am - 10.00 am", "Game 7", "1IN"], ["10.00 am - 10.20 am", "Break", "Hall"], ["10.20 am - 10.40 am", "Game 4", "1IY"], ["10.40 am - 11.00 am", "Break", "Hall"], ["11.00 am - 12.35 pm", "Class Time", "1IN"], ["12.35 pm - 12.45 pm", "Movement to hall", ""], ["12.45 pm - 2.15 pm", "Day 2 Closing Ceremony", ""]]}, "1TY": {"1": [["7.45 am - 8.15 am", "Day 1 Opening Ceremony", ""], ["8.15 am - 9.00 am", "Day 1 Opening Ceremony", ""], ["9.00 am - 9.20 am", "Initiation", ""], ["9.20 am - 9.40 am", "Initiation", ""], ["9.40 am - 10.00 am", "School Tour", ""], ["10.00 am - 10.20 am", "School Tour", ""], ["10.20 am - 10.40 am", "Game 3", "1PN"], ["10.40 am - 11.00 am", "Recess", "Canteen"], ["11.00 am - 11.20 am", "Game 4", "1IY"], ["11.20 am - 11.40 am", "Break", "Hall"], ["11.40 am - 12.00 pm", "Game 5", "1RT"], ["12.00 pm - 12.20 pm", "Photo-taking", ""], ["12.20 pm - 1.15 pm", "Class Time", "1TY"], ["1.15 pm - 1.30 pm", "Debrief by OGLs", ""], ["1.30 pm - 2.15 pm", "Day 1 Closing Ceremony", ""]], "2": [["7.45 am - 8.15 am", "Day 2 Opening", ""], ["8.15 am - 8.20 am", "Settle in", "1TY"], ["8.20 am - 8.40 am", "Game 7", "1IN"], ["8.40 am - 9.00 am", "Game 6", "LH1A"], ["9.00 am - 9.20 am", "Break", "Hall"], ["9.20 am - 9.40 am", "Recess", "Canteen"], ["9.40 am - 10.00 am", "Break", "Hall"], ["10.00 am - 10.20 am", "Game 8", "1TY"], ["10.20 am - 10.40 am", "Game 1", "1RY"], ["10.40 am - 11.00 am", "Game 2", "1SE"], ["11.00 am - 12.35 pm", "Class Time", "1TY"], ["12.35 pm - 12.45 pm", "Movement to hall", ""], ["12.45 pm - 2.15 pm", "Day 2 Closing Ceremony", ""]]}, "1SY": {"1": [["7.45 am - 8.15 am", "Day 1 Opening Ceremony", ""], ["8.15 am - 9.00 am", "Day 1 Opening Ceremony", ""], ["9.00 am - 9.20 am", "Initiation", ""], ["9.20 am - 9.40 am", "Initiation", ""], ["9.40 am - 10.00 am", "Game 6", "LH1A"], ["10.00 am - 10.20 am", "School Tour", ""], ["10.20 am - 10.40 am", "School Tour", ""], ["10.40 am - 11.00 am", "Recess", "Canteen"], ["11.00 am - 11.20 am", "Game 5", "1RT"], ["11.20 am - 11.40 am", "Break", "Hall"], ["11.40 am - 12.00 pm", "Photo-taking", ""], ["12.00 pm - 12.20 pm", "Game 1", "1RY"], ["12.20 pm - 1.15 pm", "Class Time", "1SY"], ["1.15 pm - 1.30 pm", "Debrief by OGLs", ""], ["1.30 pm - 2.15 pm", "Day 1 Closing Ceremony", ""]], "2": [["7.45 am - 8.15 am", "Day 2 Opening", ""], ["8.15 am - 8.20 am", "Settle in", "1SY"], ["8.20 am - 8.40 am", "Game 2", "1SE"], ["8.40 am - 9.00 am", "Game 8", "1TY"], ["9.00 am - 9.20 am", "Break", "Hall"], ["9.20 am - 9.40 am", "Game 4", "1IY"], ["9.40 am - 10.00 am", "Recess", "Canteen"], ["10.00 am - 10.20 am", "Game 3", "1PN"], ["10.20 am - 10.40 am", "Game 7", "1IN"], ["10.40 am - 11.00 am", "Break", "Hall"], ["11.00 am - 12.35 pm", "Class Time", "1SY"], ["12.35 pm - 12.45 pm", "Movement to hall", ""], ["12.45 pm - 2.15 pm", "Day 2 Closing Ceremony", ""]]}};
+let day='1';
+const mins=s=>{const m=s.match(/(\d+)\.(\d+) (am|pm)/);return (m[1]%12+(m[3]=='pm'?12:0))*60+ +m[2]};
+const sgt=()=>{const d=new Date(Date.now()+288e5);return d.getUTCHours()*60+d.getUTCMinutes()};
+const isNow=t=>{const [a,b]=t.split(' - ').map(mins),n=sgt();return n>=a&&n<b};
+const place=x=>x[1]+(x[2]?' @ '+x[2]:'');
+function where(c){const l=S[c][day],n=sgt(),cur=l.find(x=>isNow(x[0])),nx=l.find(x=>mins(x[0])>n&&(!cur||x[1]!=cur[1]));return 'Day '+day+' · Now: '+(cur?place(cur):'nothing scheduled')+(nx?' → Next: '+place(nx)+' ('+nx[0].split(' - ')[0]+')':'')}
+const $=s=>document.querySelector(s),CODES=['—','STARTING','DONE','MOVING','BREAK','DELAY','OVERRUN','URGENT'];
+let col,filter='All';const rows=new Map();
+const el=(t,p={})=>Object.assign(document.createElement(t),p);
+const say=t=>$('#msg').textContent=t;
+const fail=()=>say('Not saved. Check your connection and tap again.');
+for(const f of ['1','2']){const b=el('button',{textContent:'Day '+f,className:f==day?'on':''});b.onclick=()=>{day=f;[...$('#days').children].forEach(x=>x.className=x==b?'on':'');paint()};$('#days').append(b)}
+const G={};['1RY','1SE','1PN','1IY','1RT','LH1A','1IN','1TY'].forEach((v,i)=>G['g'+(i+1)]={name:'Game '+(i+1),venue:v});
+const F=[...Object.keys(S).map(c=>[c,c,'OGL']),...Object.entries(G).map(([id,g])=>[id,g.name,'OPMC'])];
+function hosting(name,venue){
+  const n=sgt(),l=[];for(const c in S)for(const x of S[c][day])if(x[1]==name)l.push([mins(x[0]),c,x[0],mins(x[0].split(' - ')[1])]);
+  if(!l.length)return {text:'No classes on Day '+day,warn:''};
+  l.sort((a,b)=>a[0]-b[0]);const cur=l.find(x=>isNow(x[2])),nx=l.find(x=>x[0]>n),out=[];
+  out.push(cur?'⏱ '+(cur[3]-n)+' min left with '+cur[1]:'No class right now');
+  if(nx){const k=[...rows.values()].map(r=>r.data).find(d=>d.name==nx[1]&&d.type=='OGL')||{},fresh=Date.now()-k.at<12e5;
+    const s=!fresh?'no update yet':k.status=='MOVING'?'on the way':k.status=='DELAY'?'running late':k.status=='URGENT'?'needs help':k.status=='HERE'?(k.loc==venue?'already here':'still at '+k.loc):'no update yet';
+    out.push('Next: '+nx[1]+' in '+(nx[0]-n)+' min · '+s)}
+  else out.push('No more classes after this');
+  return {text:'Day '+day+'\n'+out.join('\n'),warn:cur&&cur[3]-n<=3?'Wrap up: '+(cur[3]-n)+' min left':''};
+}
+function makeGM(id){
+  const c=el('div',{className:'c'}),head=el('header'),title=el('span'),age=el('span',{className:'mute'}),flag=el('div',{className:'flag'}),sch=el('div'),big=el('div',{className:'big'}),count=el('div',{className:'count'}),num=el('b');
+  c.style.setProperty('--t',['#3478f6','#8e55c7','#e4575f','#3fae54','#d9861c','#1d9bd1','#5560c9','#7d8794'][+id.slice(1)-1]);
+  const r={c,title,age,flag,sch,status:el('select'),loc:el('input'),next:el('input'),del:el('button'),game:true,data:{}};
+  const save=d=>{if(!col)return;const exists=r.saved;r.data={...r.data,...d,at:Date.now()};r.saved=true;paint();(exists?col.doc(id).update({...d,at:r.data.at}):col.doc(id).set(r.data)).then(()=>say(''),fail)};
+  const btns=[['We’re set','STARTING'],['Game on','PLAYING'],['On break','BREAK'],['Need help','URGENT']].map(([t,v])=>{const b=el('button',{textContent:t});b.onclick=()=>save({status:v});big.append(b);return [b,v]});
+  const step=n=>{const b=el('button',{textContent:n<0?'−':'+',ariaLabel:n<0?'One fewer person':'One more person'});b.onclick=()=>{save({count:Math.max(0,(r.data.count||0)+n)});num.classList.remove('pop');num.offsetWidth;num.classList.add('pop')};return b};
+  count.append(step(-1),num,step(1));
+  r.show=d=>{btns.forEach(([b,v])=>b.className=d.status==v?'on':'');num.textContent=(d.count||0)+' people'};
+  head.append(title,age);c.append(head,sch,flag,big,count);return r;
+}
+function make(id){
+  const c=el('div',{className:'c'}),head=el('header'),title=el('span'),age=el('span',{className:'mute'}),flag=el('div',{className:'flag'}),sch=el('div'),big=el('div',{className:'big'});
+  c.style.setProperty('--t',['#3478f6','#8e55c7','#e4575f','#3fae54','#d9861c','#1d9bd1','#5560c9','#7d8794'][Object.keys(S).indexOf(id)]||'#7d8794');
+  const r={c,title,age,flag,sch,status:el('select'),loc:el('input'),next:el('input'),del:el('button'),data:{}};
+  const pos=el('div'),yes=el('button'),other=el('select',{ariaLabel:'I’m somewhere else'});
+  const places=[...new Set(Object.values(S).flatMap(x=>Object.values(x).flat().map(y=>y[2]||y[1])))].sort();
+  other.append(el('option',{value:'',textContent:'I’m somewhere else…'}),...places.map(v=>el('option',{value:v,textContent:v})));
+  const at=v=>{if(!col||!v)return;const exists=r.saved,d={loc:v,status:'HERE',at:Date.now(),locAt:Date.now()};r.data={...r.data,...d};r.saved=true;other.blur();paint();(exists?col.doc(id).update(d):col.doc(id).set(r.data)).then(()=>say(''),fail)};
+  let want='';yes.onclick=()=>at(want);other.onchange=()=>{at(other.value);other.value=''};
+  r.place=d=>{const x=S[d.name]&&S[d.name][day].find(y=>isNow(y[0]));want=x?x[2]||x[1]:'';
+    const ok=d.loc&&d.status=='HERE'&&(!want||d.loc==want),m=Math.max(0,Math.floor((Date.now()-d.locAt)/60000));
+    pos.textContent=d.loc?'Last confirmed: '+d.loc+(m?' · '+m+' min ago':' · just now'):'Position not confirmed yet';
+    yes.hidden=!want;yes.textContent=ok?'✓ You’re at '+want:'Confirm: I’m at '+want;yes.className=ok?'on':'';
+    return want&&!ok?(d.loc&&d.status=='HERE'?'At '+d.loc+', should be at '+want:'Confirm position'):''};
+  const btns=[['On the way','MOVING'],['Running late','DELAY'],['Need help','URGENT']].map(([t,v])=>{
+    const b=el('button',{textContent:t});big.append(b);
+    b.onclick=()=>{if(!col)return;const exists=r.saved,d={status:v,at:Date.now()};r.data={...r.data,...d};r.saved=true;paint();(exists?col.doc(id).update(d):col.doc(id).set(r.data)).then(()=>say(''),fail)};
+    return [b,v]});
+  r.show=d=>btns.forEach(([b,v])=>b.className=d.status==v?'on':'');
+  head.append(title,age);c.append(head,sch,flag,pos,yes,other,big);return r;
+}
+function paint(){
+  const now=Date.now(),list=[...rows.values()];
+  for(const r of list){
+    const d=r.data,m=d.at?Math.max(0,Math.floor((now-d.at)/60000)):0,code=d.type=='OGL'&&S[d.name]?d.name:'',urgent=d.status=='URGENT';
+    r.title.textContent=d.name+' · '+(d.type=='OGL'?'Class':'OPMC');
+    r.age.textContent=!d.at?'no update yet':m?m+' min ago':'just now';
+    r.sch.textContent=code?where(code):'';r.show(d);
+    if(r.game){r.title.textContent=d.name+' · '+G[r.id].venue;const t=hosting(d.name,G[r.id].venue);r.sch.textContent=t.text;r.sch.style.whiteSpace='pre-line';
+      if(t.warn&&!flag){r.flag.textContent=t.warn;r.flag.hidden=false}}
+    const flag=view!='ia'?(urgent?'Help requested':''):urgent?'URGENT: text and call IA contact':m>=35?'No reply: contact backup or send IA down':m>=30?'Quiet 30 min: ping now':['DELAY','OVERRUN'].includes(d.status)?'Tell groups whose timings change':'';
+    const p=r.place?r.place(d):'',shown=flag||p;r.flag.textContent=shown;r.flag.hidden=!shown;
+    r.rank=urgent?3:m>=30?2:shown?1:0;
+    r.c.className='c'+(r.rank>=2?' bad':r.rank?' warn':'');
+    for(const [f,v] of [[r.status,d.status],[r.loc,d.loc],[r.next,d.next]])if(document.activeElement!=f)f.value=v||'';
+    r.c.hidden=!(filter=='All'||(filter=='Game masters'&&d.type=='OPMC')||filter==code||filter==d.name||(filter=='Needs attention'&&r.rank));
+  }
+  $('#sched').hidden=!S[filter];
+  if(S[filter])$('tbody').replaceChildren(...S[filter][day].map(x=>{const tr=el('tr',{className:isNow(x[0])?'now':''});x.forEach(v=>tr.append(el('td',{textContent:v})));return tr}));
+  if($('#list').contains(document.activeElement))return;
+  list.sort((a,b)=>b.rank-a.rank||a.data.name.localeCompare(b.data.name,undefined,{numeric:true}));
+  list.forEach((r,i)=>{if($('#list').children[i]!=r.c)$('#list').insertBefore(r.c,$('#list').children[i]||null)});
+}
+const API='https://zvolgtrwquxfwfkygnfp.supabase.co/rest/v1/rpc/',KEY='sb_publishable_ogcWUT6QqygBauZmIE1zjw_S_q6qbxh';
+let code=ROLE;
+async function rpc(f,b){const r=await fetch(API+f,{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify(b)});const t=await r.text();if(!r.ok)throw Error(t);return t?JSON.parse(t):null}
+function remote(){
+  let done,lost,busy=0,ver=0,timer;
+  const login=()=>{clearTimeout(timer);code='';$('#login').hidden=false;$('#list').hidden=true;say('Enter the passcode for this page.')};
+  async function poll(){
+    clearTimeout(timer);if(!code)return login();const v=ver;
+    try{const l=await rpc('soop_get',{code});$('#login').hidden=true;$('#list').hidden=false;
+      try{localStorage.setItem('soop-code-'+ROLE,code)}catch(e){}
+      if(!busy&&v==ver)done({docs:l.map(x=>({id:x.id,data:()=>x.data}))})}
+    catch(e){if(e.message.includes('bad code'))return login();lost()}
+    timer=setTimeout(poll,1500)}
+  const save=async(id,d)=>{busy++;ver++;try{await rpc('soop_save',{code,row_id:id,patch:d})}finally{busy--;ver++}};
+  $('#go').onclick=()=>{code=$('#code').value.trim().toLowerCase();say('Checking…');poll()};
+  $('#code').onkeydown=e=>{if(e.key=='Enter')$('#go').click()};
+  return {onSnapshot(a,b){done=a;lost=b;poll()},doc:id=>({set:d=>save(id,d),update:d=>save(id,d),delete:async()=>{}})}
+}
+let view='';
+function route(){
+  view=ROLE;
+  const classes=Object.keys(S),tabs={ia:['All','Needs attention','Game masters',...classes],ogl:classes,opmc:['Game masters',...Object.values(G).map(g=>g.name)]}[view]||[];
+  let saved;try{saved=localStorage.getItem('tab-'+view)}catch(e){}
+  filter=tabs.includes(saved)?saved:tabs[0]||'';
+  $('h1').textContent={ia:'IA & Comms',ogl:'OGLs: pick your class',opmc:'Game masters'}[view]||'SOOP 27';
+  for(const s of ['#tabs','#list','#days'])$(s).hidden=!view;
+  $('main>.mute').hidden=view!='ia';
+  $('#tabs').replaceChildren(...tabs.map(f=>{const b=el('button',{textContent:f,className:f==filter?'on':''});b.onclick=()=>{filter=f;try{localStorage.setItem('tab-'+view,f)}catch(e){}[...$('#tabs').children].forEach(x=>x.className=x==b?'on':'');paint()};return b}));
+  document.activeElement.blur();paint();
+}
+route();
+(async()=>{
+  col=remote();
+  col.onSnapshot(s=>{
+    const seen=new Set();
+    for(const x of s.docs){seen.add(x.id);if(!rows.has(x.id))rows.set(x.id,G[x.id]?Object.assign(makeGM(x.id),{id:x.id}):make(x.id));const r=rows.get(x.id);r.data=x.data();r.saved=true}
+    for(const [c,name,type] of F){
+      if(s.docs.some(x=>x.id==c))continue;
+      if(s.docs.some(x=>x.data().name==name&&x.data().type==type)){if(rows.has(c)){rows.get(c).c.remove();rows.delete(c)}continue}
+      seen.add(c);if(!rows.has(c))rows.set(c,G[c]?Object.assign(makeGM(c),{id:c}):make(c));
+      Object.assign(rows.get(c),{saved:false,data:{name,type,status:'—',loc:'',next:'',count:0,at:0}})}
+    say('');paint();
+  },()=>say('Reconnecting…'));
+  setInterval(paint,15000);
+})();
+</script></body></html>
